@@ -1,0 +1,29 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('roles', function (Blueprint $table) { $table->id(); $table->enum('nama_role', ['Admin','Pembeli','Keuangan','Petugas'])->unique(); $table->string('deskripsi')->nullable(); $table->timestamps(); });
+        Schema::create('users', function (Blueprint $table) { $table->id(); $table->foreignId('id_role')->constrained('roles'); $table->string('nama_lengkap'); $table->string('email')->unique(); $table->string('no_hp')->nullable(); $table->string('password'); $table->enum('status_user', ['Aktif','Nonaktif'])->default('Aktif'); $table->rememberToken(); $table->timestamps(); });
+        Schema::create('films', function (Blueprint $table) { $table->id(); $table->string('judul'); $table->string('genre'); $table->integer('durasi_menit'); $table->string('rating_usia', 10); $table->text('sinopsis')->nullable(); $table->string('poster')->nullable(); $table->enum('status_film', ['Tayang','Tidak Tayang'])->default('Tayang'); $table->timestamps(); });
+        Schema::create('studios', function (Blueprint $table) { $table->id(); $table->string('nama_studio'); $table->integer('kapasitas'); $table->enum('status_studio', ['Aktif','Maintenance'])->default('Aktif'); $table->timestamps(); });
+        Schema::create('seats', function (Blueprint $table) { $table->id(); $table->foreignId('id_studio')->constrained('studios')->cascadeOnDelete(); $table->string('kode_kursi', 10); $table->string('baris', 5); $table->integer('nomor'); $table->enum('status_kursi', ['Aktif','Rusak'])->default('Aktif'); $table->timestamps(); $table->unique(['id_studio','kode_kursi']); });
+        Schema::create('schedules', function (Blueprint $table) { $table->id(); $table->foreignId('id_film')->constrained('films')->cascadeOnDelete(); $table->foreignId('id_studio')->constrained('studios')->cascadeOnDelete(); $table->date('tanggal_tayang'); $table->time('jam_mulai'); $table->time('jam_selesai'); $table->decimal('harga_tiket', 12, 2); $table->enum('status_jadwal', ['Aktif','Selesai','Batal'])->default('Aktif'); $table->timestamps(); });
+        Schema::create('bookings', function (Blueprint $table) { $table->id(); $table->string('kode_booking')->unique(); $table->foreignId('id_user')->constrained('users'); $table->foreignId('id_jadwal')->constrained('schedules'); $table->dateTime('tanggal_booking')->useCurrent(); $table->decimal('total_bayar', 12, 2); $table->enum('status_booking', ['Aktif','Cancel','Reschedule','Selesai'])->default('Aktif'); $table->enum('status_pembayaran', ['Menunggu Pembayaran','Menunggu Verifikasi','Lunas','Ditolak'])->default('Menunggu Pembayaran'); $table->timestamps(); });
+        Schema::create('booking_details', function (Blueprint $table) { $table->id(); $table->foreignId('id_booking')->constrained('bookings')->cascadeOnDelete(); $table->foreignId('id_kursi')->constrained('seats'); $table->decimal('harga', 12, 2); $table->timestamps(); $table->unique(['id_booking','id_kursi']); });
+        Schema::create('payment_methods', function (Blueprint $table) { $table->id(); $table->string('nama_metode'); $table->string('nomor_tujuan'); $table->string('atas_nama'); $table->enum('status_metode', ['Aktif','Nonaktif'])->default('Aktif'); $table->timestamps(); });
+        Schema::create('payments', function (Blueprint $table) { $table->id(); $table->foreignId('id_booking')->unique()->constrained('bookings')->cascadeOnDelete(); $table->foreignId('id_metode')->constrained('payment_methods'); $table->string('bukti_pembayaran'); $table->text('catatan_pembeli')->nullable(); $table->text('catatan_verifikasi')->nullable(); $table->dateTime('tanggal_upload')->nullable(); $table->foreignId('verified_by')->nullable()->constrained('users'); $table->enum('status_pembayaran', ['Menunggu Pembayaran','Menunggu Verifikasi','Disetujui','Ditolak'])->default('Menunggu Pembayaran'); $table->timestamps(); });
+        Schema::create('tickets', function (Blueprint $table) { $table->id(); $table->string('kode_tiket')->unique(); $table->foreignId('id_booking')->unique()->constrained('bookings')->cascadeOnDelete(); $table->string('qr_code')->nullable(); $table->enum('status_tiket', ['Aktif','Digunakan','Cancel'])->default('Aktif'); $table->dateTime('checkin_at')->nullable(); $table->foreignId('checkin_by')->nullable()->constrained('users'); $table->timestamps(); });
+        Schema::create('cancel_requests', function (Blueprint $table) { $table->id(); $table->foreignId('id_booking')->constrained('bookings')->cascadeOnDelete(); $table->text('alasan'); $table->enum('status_pengajuan', ['Menunggu','Disetujui','Ditolak'])->default('Menunggu'); $table->foreignId('approved_by')->nullable()->constrained('users'); $table->timestamps(); });
+        Schema::create('reschedule_requests', function (Blueprint $table) { $table->id(); $table->foreignId('id_booking')->constrained('bookings')->cascadeOnDelete(); $table->foreignId('id_jadwal_baru')->constrained('schedules'); $table->text('alasan'); $table->enum('status_pengajuan', ['Menunggu','Disetujui','Ditolak'])->default('Menunggu'); $table->foreignId('approved_by')->nullable()->constrained('users'); $table->timestamps(); });
+        Schema::create('notifications', function (Blueprint $table) { $table->id(); $table->foreignId('id_user')->constrained('users')->cascadeOnDelete(); $table->string('judul'); $table->text('pesan'); $table->enum('status_baca', ['Belum Dibaca','Dibaca'])->default('Belum Dibaca'); $table->timestamps(); });
+    }
+    public function down(): void
+    {
+        foreach (['notifications','reschedule_requests','cancel_requests','tickets','payments','payment_methods','booking_details','bookings','schedules','seats','studios','films','users','roles'] as $table) Schema::dropIfExists($table);
+    }
+};
